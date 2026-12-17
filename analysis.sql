@@ -1,27 +1,47 @@
--- Keep unrated outlets in delivery coverage and exclude them from rating means.
-CREATE VIEW listings AS
-SELECT outlet_id, country, city, cuisine, NULLIF(rating, 0) AS rating, delivery
-FROM outlets;
+-- One row per outlet. Convert blanks before aggregating. Preserve true zero votes.
+CREATE TABLE outlets (
+  Outlet INTEGER PRIMARY KEY, Country TEXT NOT NULL, City TEXT NOT NULL,
+  Cuisine TEXT NOT NULL, Rating REAL CHECK (Rating > 0 AND Rating <= 5),
+  Delivery INTEGER NOT NULL CHECK (Delivery IN (0,1)),
+  Tier INTEGER NOT NULL CHECK (Tier BETWEEN 1 AND 4),
+  Cost INTEGER CHECK (Cost > 0), Votes INTEGER NOT NULL CHECK (Votes >= 0)
+) STRICT;
+
+INSERT INTO outlets
+SELECT DISTINCT Outlet, TRIM(Country), TRIM(City), COALESCE(NULLIF(TRIM(Cuisine),''),'Unknown'),
+       NULLIF(Rating,''), Delivery, Tier, NULLIF(Cost,''), Votes
+FROM staging;
 
 CREATE VIEW markets AS
-SELECT country, COUNT(*) AS outlets, COUNT(rating) AS rated,
-       ROUND(AVG(rating), 2) AS mean_rating,
-       ROUND(100.0 * AVG(delivery), 1) AS delivery_pct
-FROM listings
-GROUP BY country;
+SELECT Country, COUNT(*) AS outlets, COUNT(Rating) AS rated,
+       ROUND(AVG(Rating),3) AS stars, ROUND(AVG(Delivery)*100,2) AS delivery_pct,
+       COUNT(Cost) AS priced, ROUND(AVG(Cost),2) AS mean_local_cost
+FROM outlets GROUP BY Country;
 
--- Return all joint leaders. Compare counts within each country.
-CREATE VIEW leading_cuisines AS
-WITH counts AS (
-    SELECT country, cuisine, COUNT(*) AS outlets
-    FROM listings GROUP BY country, cuisine
-), ranked AS (
-    SELECT *, DENSE_RANK() OVER (PARTITION BY country ORDER BY outlets DESC) AS position
-    FROM counts
+CREATE VIEW cities AS
+SELECT Country,City,COUNT(*) AS outlets,COUNT(Rating) AS rated,
+       ROUND(AVG(Rating),3) AS stars,SUM(Votes) AS votes,
+       ROUND(AVG(Delivery)*100,2) AS delivery_pct
+FROM outlets GROUP BY Country, City;
+
+CREATE VIEW cuisines AS
+WITH totals AS (
+ SELECT Country,Cuisine,COUNT(*) AS outlets, SUM(Votes) AS votes
+ FROM outlets WHERE Cuisine != 'Unknown' GROUP BY Country,Cuisine
 )
-SELECT country, cuisine, outlets FROM ranked WHERE position = 1;
+SELECT *, DENSE_RANK() OVER(PARTITION BY Country ORDER BY outlets DESC) AS position
+FROM totals;
 
--- Pairs under two ratings are too sparse even for this demo.
-CREATE VIEW city_ratings AS
-SELECT country, city, COUNT(rating) AS rated, ROUND(AVG(rating), 2) AS mean_rating
-FROM listings GROUP BY country, city HAVING COUNT(rating) >= 2;
+CREATE VIEW prices AS
+SELECT Country,Tier,COUNT(*) AS outlets,COUNT(Cost) AS priced,
+       MIN(Cost) AS min_local,ROUND(AVG(Cost),2) AS mean_local,MAX(Cost) AS max_local,
+       ROUND(AVG(Rating),3) AS stars
+FROM outlets GROUP BY Country,Tier;
+
+
+-- Compact Excel source. Keep sums and denominators to avoid averages of averages.
+CREATE VIEW segments AS
+SELECT Country,City,Tier,COUNT(*) AS outlets,COUNT(Rating) AS rated,
+       ROUND(SUM(COALESCE(Rating,0)),2) AS stars_total,SUM(Delivery) AS delivery,
+       COUNT(Cost) AS priced,SUM(COALESCE(Cost,0)) AS local_total,SUM(Votes) AS votes
+FROM outlets GROUP BY Country,City,Tier;

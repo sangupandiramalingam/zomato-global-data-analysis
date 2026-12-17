@@ -11,6 +11,11 @@ __pycache__/
 Thumbs.db
 output/
 *.csv
+!data/outlets.csv
 *.xlsx
+!Zomato.xlsx
 *.pbix
 *.db
+.pbi/
+*.zip
+node_modules/

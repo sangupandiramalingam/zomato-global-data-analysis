@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Zomato | Market explorer</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f5f0;color:#172e37;font:15px/1.5 system-ui,sans-serif}
+main{max-width:1220px;margin:auto;padding:28px 4%}header,.row,.toolbar,.bar,.stat{display:flex;align-items:center;gap:14px}
+header{justify-content:space-between}h1{font: bold 38px Georgia;margin:4px 0 14px;letter-spacing:-1px}
+h2{font-size:18px;margin:0 0 6px}small,label{font-size:12px;color:#516269;font-weight:600}
+b.brand{font-size:12px;letter-spacing:2px;color:#b43b32}.toolbar{margin:12px 0 20px;align-items:end;flex-wrap:wrap}
+label{flex:1;min-width:145px}select,button{font:inherit;font-weight:500;cursor:pointer;background:white;color:#163039;border:1px solid #c9d1cf;border-radius:6px;padding:9px 12px}
+select{display:block;width:100%;margin-top:5px;font-size:14px}.toolbar button{background:#163039;color:white}
+.row{align-items:stretch;flex-wrap:wrap;margin-bottom:16px}.stat{display:block;flex:1;min-width:142px}
+.stat strong{font:600 28px/1.6 system-ui;display:block;font-variant-numeric:tabular-nums}
+article,.stat{background:white;border:1px solid #dee4df;border-radius:10px;padding:18px 22px}
+article{flex:1;min-width:290px}.bar{width:100%;border:0;padding:5px 0;text-align:left;font-size:13px}
+.bar:hover,.bar:focus{background:#f0f7f6}.bar span{width:32%;overflow-wrap:anywhere}
+.bar i{flex:1;background:#edf2f2;border-radius:4px}.bar em{background:#10776f;display:block;height:12px;border-radius:4px}
+#tiers em{background:#c85340}.bar b{width:52px;text-align:right}p{margin:6px 0 12px;color:#52666b;font-size:13px}
+#note{padding:10px 0 0;border-top:1px solid #dde4de;margin-top:18px}
+table{width:100%;border-collapse:collapse;font-size:13px;white-space:nowrap}td,th{text-align:right;border-bottom:1px solid #e8ebea;padding:9px;font-variant-numeric:tabular-nums}
+td:first-child,th:first-child,td:nth-child(2),th:nth-child(2){text-align:left}th{background:#edf4f2;position:sticky;top:0}
+.scroll{overflow:auto;max-height:300px}a{color:#10665d}footer{margin-top:18px;font-size:12px;color:#516269}
+@media(max-width:680px){h1{font-size:30px}main{padding:16px}article,.stat{padding:13px}header{display:block}}
+</style>
+<main><header><div><b class="brand">ZOMATO / RESTAURANT LISTINGS</b><h1>Market explorer</h1></div>
+<small>Historical sample &nbsp; / &nbsp; 15 countries</small></header>
+<div class="toolbar" id="filters"></div><div class="row" aria-live="polite" id="metrics"></div>
+<div class="row"><article><h2>Leading cuisines</h2><p>First cuisine per listing. Select a bar to filter.</p><div id="cuisines"></div></article>
+<article><h2>Price distribution</h2><p>Outlets by local price tier, lowest to highest.</p><div id="tiers"></div><p id="note"></p></article></div>
+<article><h2>City comparison</h2><p>Ordered by number of outlets. Mean ratings exclude unrated outlets. Costs are local amounts for two.</p>
+<div class="scroll"><table><thead><tr><th>Market</th><th>City</th><th>Outlets</th><th>Rated</th><th>Stars / 5</th><th>Delivery</th><th>Mean cost</th><th>Votes</th></tr></thead><tbody id="cities"></tbody></table></div></article>
+<footer>Source &nbsp; <a href="https://www.kaggle.com/datasets/shrutimehta/zomato-restaurants-data">Shruti Mehta, Zomato Restaurants Data v2</a>.
+India dominates this sample. Listings measure supply, not purchases. Check the Philippines currency label before quoting costs.</footer></main>
+<script src="listings.js"></script>
+<script>
+const $=id=>document.getElementById(id), fmt=n=>n.toLocaleString('en-US')
+function add(parent,tag,value,cls){
+ const node=document.createElement(tag);node.textContent=value??'';if(cls)node.className=cls;parent.append(node);return node
+}
+const controls=['Country','City','First cuisine','Price tier'].map((title,i)=>{
+ const select=add(add($('filters'),'label',title),'select')
+ select.onchange=()=>{if(i===0)controls[1].value='';render()}
+ return select
+})
+add($('filters'),'button','Reset').onclick=()=>{controls.forEach(s=>s.value='');render()}
+function choices(i,data){
+ const select=controls[i],old=select.value, values=[...new Set(data.map(r=>String(r[i])))].sort()
+ select.replaceChildren(new Option('All',''))
+ values.forEach(x=>select.add(new Option(x,x)))
+ if(values.includes(old))select.value=old
+}
+function groups(data,key){
+ const g=new Map()
+ for(const r of data){const k=key(r);if(!g.has(k))g.set(k,[]);g.get(k).push(r)}
+ return [...g].sort((a,b)=>b[1].length-a[1].length)
+}
+function summary(data){
+ const n=data.length, sum=i=>data.reduce((s,r)=>s+(r[i]??0),0),count=i=>data.filter(r=>r[i]!=null).length
+ const avg=i=>count(i)?(sum(i)/count(i)).toFixed(2):'—'
+ return [fmt(n),fmt(count(4)),avg(4),n?(100*sum(5)/n).toFixed(1)+'%':'—',avg(6),fmt(sum(7))]
+}
+function bars(id,items,index){
+ const root=$(id);root.replaceChildren()
+ const max=Math.max(1,...items.map(x=>x[1].length))
+ for(const [name,rows] of items){
+  const btn=add(root,'button','','bar');add(btn,'span',index===3?'Tier '+name:name)
+  add(add(btn,'i'),'em').style.width=100*rows.length/max+'%';add(btn,'b',fmt(rows.length))
+  btn.onclick=()=>{controls[index].value=String(name);render()}
+ }
+ if(!items.length)add(root,'p','No matching listings. Reset the filters.')
+}
+function render(){
+ choices(1,listings.filter(r=>!controls[0].value||r[0]===controls[0].value))
+ const data=listings.filter(r=>controls.every((s,i)=>!s.value||s.value===String(r[i])))
+ const metrics=summary(data)
+ if(new Set(data.map(r=>r[0])).size!==1)metrics[4]='—'
+ $('metrics').replaceChildren()
+ ;['Outlets','Rated outlets','Mean stars','Online delivery','Local cost for two'].forEach((label,i)=>{
+   const card=add($('metrics'),'div','','stat');add(card,'small',label);add(card,'strong',metrics[i])
+ })
+ bars('cuisines',groups(data.filter(r=>r[2]!=='Unknown'),r=>r[2]).slice(0,7),2)
+ bars('tiers',groups(data,r=>r[3]).sort((a,b)=>a[0]-b[0]),3)
+ $('note').textContent=data.length?fmt(data.filter(r=>r[4]==null).length)+' unrated listings. '+fmt(data.filter(r=>r[6]==null).length)+' missing costs. Select one country for a local cost average.':'No results. Try a broader selection.'
+ $('cities').replaceChildren()
+ for(const [,rows] of groups(data,r=>JSON.stringify(r.slice(0,2)))){
+   const tr=add($('cities'),'tr');[...rows[0].slice(0,2),...summary(rows)].forEach(v=>add(tr,'td',v))
+ }
+}
+controls.forEach((s,i)=>choices(i,listings));render()
+</script></html>

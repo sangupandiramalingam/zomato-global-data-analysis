@@ -1,0 +1,8 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/page/2.0.0/schema.json",
+  "name": "ad38f6b2ac3ce7825301",
+  "displayName": "Zomato | Market explorer",
+  "displayOption": "FitToPage",
+  "width": 1280,
+  "height": 800
+}

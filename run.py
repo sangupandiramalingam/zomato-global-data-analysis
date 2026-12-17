@@ -1,32 +1,34 @@
-"""Build the fictional example in memory, then export tables for Excel and Power BI."""
+"""Run with Python 3.12 and SQLite 3.37+."""
 import csv
 import sqlite3
-from contextlib import closing
 from pathlib import Path
-
-ROOT = Path(__file__).resolve().parent
-VIEWS = ("listings", "markets", "leading_cuisines", "city_ratings")
+from contextlib import closing
+from prepare import ROOT, FIELDS
 
 
 def build(db):
-    for script in ("sample.sql", "analysis.sql"):
-        db.executescript((ROOT / script).read_text(encoding="utf-8"))
+    db.execute('CREATE TABLE staging (' + ','.join(FIELDS) + ')')
+    with (ROOT/'data/outlets.csv').open(encoding='utf8') as f:
+        rows = csv.reader(f)
+        if next(rows) != FIELDS:
+            raise ValueError('Invalid CSV header')
+        db.executemany('INSERT INTO staging VALUES (?,?,?,?,?,?,?,?,?)', rows)
+    db.executescript((ROOT/'analysis.sql').read_text(encoding='utf8'))
 
 
-def export(db, directory):
-    directory.mkdir(exist_ok=True)
-    for name in VIEWS:
-        rows = db.execute(f"SELECT * FROM {name} ORDER BY 1, 2")
-        with (directory / f"{name}.csv").open("w", newline="", encoding="utf-8-sig") as file:
-            writer = csv.writer(file)
-            writer.writerow(column[0] for column in rows.description)
-            writer.writerows(rows)
-
-
-if __name__ == "__main__":
-    with closing(sqlite3.connect(":memory:")) as db:
+if __name__ == '__main__':
+    output = ROOT/'output'
+    output.mkdir(exist_ok=True)
+    with closing(sqlite3.connect(':memory:')) as db:
         build(db)
-        export(db, ROOT / "output")
-        print("Synthetic sample | Country, outlets, rated, mean stars, delivery %")
-        for row in db.execute("SELECT * FROM markets ORDER BY delivery_pct DESC"):
-            print(*row, sep=" | ")
+        for view, order in [('markets','outlets DESC'),('cities','outlets DESC'),
+                            ('cuisines','Country, position, Cuisine'),('prices','Country,Tier'),('segments','Country,City,Tier')]:
+            result = db.execute(f'SELECT * FROM {view} ORDER BY {order}')
+            with (output/f'{view}.csv').open('w', encoding='utf-8-sig', newline='') as f:
+                writer = csv.writer(f)
+                writer.writerow([c[0] for c in result.description])
+                writer.writerows(result)
+        print('Outlets, rated, mean stars, delivery, cities, countries, unknown cuisine, missing cost')
+        print(db.execute("""SELECT count(*),count(Rating),avg(Rating),sum(Delivery),
+              count(distinct City),count(distinct Country),sum(Cuisine='Unknown'),
+              count(*)-count(Cost) FROM outlets""").fetchone())

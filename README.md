@@ -1,43 +1,45 @@
-# Zomato Global Data Analysis
+# Zomato restaurant listings across 15 countries
 
-**New reconstruction with synthetic data.** I could not recover the original dataset, workbook or Power BI report. This exercise uses 16 fictional restaurant listings across four countries. It makes no claims about Zomato or real markets.
+How do price tiers, ratings and online delivery vary across markets? This analysis uses **9,551 real restaurant listings** from [Shruti Mehta's Zomato Restaurants Data, version 2](https://www.kaggle.com/datasets/shrutimehta/zomato-restaurants-data) (Kaggle, CC0). It is a historical sample. It cannot establish current availability, customer purchases or changes over time.
 
-The question is how delivery coverage varies by country and how missing ratings affect comparisons. Each outlet has one primary cuisine. Zero means unrated, so it counts toward delivery coverage but drops out of average stars.
+This is a new extension of my portfolio reconstruction. I could not recover the original workbook or report. The initial 16-row fictional exercise remains isolated in [sample](sample/). None of its records feed the real analysis. AI assisted with data preparation, code, reporting, checks and documentation.
 
-## Run the SQL analysis
+## Explore the results
 
-Use Python 3.12 with its bundled SQLite. No packages or database server are needed.
+- **Browser** — Download the repository and open [dashboard.html](dashboard.html) with [listings.js](listings.js) beside it. Filter by country, city, first cuisine or price tier. Select a bar to narrow the results. Reset restores the full sample. No server or network is needed.
+- **Excel** — Open [Zomato.xlsx](Zomato.xlsx). Markets compares all countries. On Prices, change the country in C5 to recalculate cost and rating by tier. The Segments table holds 349 country, city and tier combinations. Sums and denominators let Excel recompute weighted totals.
+- **Power BI Desktop** — Keep the entire [powerbi](powerbi/) directory together. Open [Zomato.pbip](powerbi/Zomato.pbip) in a recent project-compatible Desktop release and choose **Refresh** to populate the embedded CSV. The import query uses no absolute paths or accounts. Select India, then North Indian, and check for 2,990 listings. Clear filters for 9,551. The page includes country, city and cuisine slicers, four cards, cuisine and price charts and a city table. The DAX cost measure returns blank when multiple countries are in scope. See [Microsoft's project documentation](https://learn.microsoft.com/power-bi/developer/projects/projects-overview).
+
+## Findings
+
+| Question | Result | Interpretation |
+|---|---:|---|
+| How concentrated is the sample? | India has 8,652 listings (90.6%) | The global average largely reflects India. |
+| How many outlets have ratings? | 7,403 of 9,551 | Excluding 2,148 unrated entries gives 3.44 stars out of 5. |
+| How common is online delivery? | 2,451 listings (25.7%) | Includes unrated listings in the denominator. |
+| What stands out in India? | 2,990 North Indian listings | Each listing contributes its first cuisine only. |
+| How do two large cities compare? | Gurgaon 38.01%, New Delhi 27.21% | Delivery coverage differs by 10.80 percentage points in this sample. |
+
+## Reproduce
+
+Python 3.12 with SQLite 3.37 or newer is sufficient. The cleaned extract is included.
 
 ```sh
 python run.py
 python -m unittest -v
+python build_web.py
+python build_powerbi.py
 ```
 
-The runner loads [sample.sql](sample.sql) into memory, creates the views in [analysis.sql](analysis.sql) and replaces four CSV exports in `output/`. The exports contain clean listings, market summaries, leading cuisines including ties, and city averages for cities with at least two ratings.
+[analysis.sql](analysis.sql) defines the typed table and five views. The runner writes market, city, cuisine, price and segment summaries to output/. The two builders replace their generated assets. Save manual Desktop changes separately before regenerating. To rebuild the extract first, download the source archive and run `python prepare.py path/to/archive.zip`. The loader checks the original CSV hash and uses the country mapping from Country-Code.xlsx.
 
-| Synthetic market | Outlets | Rated | Mean stars | Delivery |
-|---|---:|---:|---:|---:|
-| India | 5 | 4 | 4.20 | 80.0% |
-| UAE | 4 | 4 | 4.20 | 50.0% |
-| UK | 3 | 2 | 4.40 | 33.3% |
-| Australia | 4 | 4 | 4.30 | 25.0% |
+To cross-check the Excel data, run the SQL and compare output/segments.csv with Segments. An optional [Power Query script](Excel.pq) performs the grouping independently. Create an Excel cell named OutletsPath containing the full path to data/outlets.csv, paste the script into a blank query's Advanced Editor and load to a new sheet. The workbook is a fixed snapshot. For this same version, update only Segments B6:K354 with the sorted 349 data rows and verify Markets C21 and D21. A different dataset needs new ranges and country choices.
 
-The UK has the highest sample average, based on only two ratings. Counting its unrated listing as zero would lower the average to 2.93. This is why the report shows the number rated beside the mean.
+## Cleaning and validation
 
-## Reproduce in Excel
-
-1. Run the script. In a blank workbook put the absolute path of `output/listings.csv` in a cell and name the cell `ListingsPath` using the Name Box.
-2. In Data → Get Data → From Other Sources → Blank Query, open Advanced Editor and paste [Excel.pq](Excel.pq). Close and load the result as a table.
-3. Format Delivery share as a percentage with one decimal place. Compare with `markets.csv`, where delivery is expressed in percentage points. Refresh after rerunning the script.
-
-## Build the Power BI page
-
-Import `output/listings.csv` as **listings** using Text/CSV. Set rating to decimal with English (US) locale, keep missing ratings null and set delivery to whole number. Add [Measures.dax](Measures.dax) one measure at a time. Format Delivery share as a percentage.
-
-Use cards for Outlets, Rated outlets and Delivery share. Add a horizontal bar chart of Delivery share by country and a matrix of country and city with Rated outlets and Mean stars. Add a cuisine slicer. With filters cleared, check for 16 outlets, 14 rated and 50% delivery. Compute totals from listings to avoid averaging the country percentages.
-
-## Verification and limits
-
-Python 3.12.14 ran the SQL and CSV export locally. Four tests passed for rating denominators, tied ranks and sparse cities, invalid ratings, and blank CSV values. Excel Power Query and DAX are supplied as source and have not been executed in the desktop apps. No native workbook or PBIX is included.
-
-AI assisted with the reconstruction, including fixture design, SQL, Python, Power Query, DAX, tests and documentation.
+- All 9,551 IDs were distinct. Identical projected duplicates collapse and conflicting IDs fail. Three city encoding errors and the Philippines spelling were normalized. Names, addresses and coordinates were dropped.
+- Nine missing cuisines appear as Unknown. The SQL cuisine ranking and browser leaderboard exclude them. Blank and zero ratings and costs are excluded from means. There are 18 missing costs. Votes can legitimately be zero.
+- Compare cost for two within one market. The Philippines currency label conflicts with the country mapping. Treat that amount as an unverified local unit. The four price tiers describe local bands.
+- Five new Python tests passed, including SQL reconciliation, invalid ratings, duplicate handling and the embedded model data. Four separate legacy tests passed in sample/. Browser filters, reset and mobile width were exercised in Chrome.
+- Excel formulas, cached values, dropdown and a switch to Canada were checked with spreadsheet tooling. The optional Power Query script was not executed in Excel.
+- All 17 project and report JSON documents passed Microsoft schema checks. Microsoft's Tabular Object Model library loaded 9 columns and 6 measures. Power BI Desktop was unavailable. Refresh, DAX execution and visual interactions still require a Desktop check. The deliverable is editable PBIP source without a PBIX or cached model.
