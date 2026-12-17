@@ -1,28 +1,45 @@
-# Zomato restaurant listings across 15 countries
+# Zomato Global Data Analysis
 
-How do price tiers, ratings and online delivery vary across markets? This analysis uses **9,551 real restaurant listings** from [Shruti Mehta's Zomato Restaurants Data, version 2](https://www.kaggle.com/datasets/shrutimehta/zomato-restaurants-data) (Kaggle, CC0). It is a historical sample. It cannot establish current availability, customer purchases or changes over time.
+I started with a simple question. How common was online delivery among the restaurants listed on Zomato?
 
-This is a new extension of my portfolio reconstruction. I could not recover the original workbook or report. The initial 16-row fictional exercise remains isolated in [sample](sample/). None of its records feed the real analysis. AI assisted with data preparation, code, reporting, checks and documentation.
+Across 9,551 listings in 15 countries, **25.7% offered online delivery**. But 90.6% of the listings came from India, so that overall figure mostly reflects one country. Even within India, delivery was available at 38.01% of listings in Gurgaon and 27.21% in New Delhi.
 
-## Explore the results
+I used SQL to calculate the figures, Excel to compare price bands and Power BI to explore individual markets. There's also a browser dashboard you can try without installing anything.
 
-- **Browser** — Download the repository and open [dashboard.html](dashboard.html) with [listings.js](listings.js) beside it. Filter by country, city, first cuisine or price tier. Select a bar to narrow the results. Reset restores the full sample. No server or network is needed.
-- **Excel** — Open [Zomato.xlsx](Zomato.xlsx). Markets compares all countries. On Prices, change the country in C5 to recalculate cost and rating by tier. The Segments table holds 349 country, city and tier combinations. Sums and denominators let Excel recompute weighted totals.
-- **Power BI Desktop** — Keep the entire [powerbi](powerbi/) directory together. Open [Zomato.pbip](powerbi/Zomato.pbip) in a recent project-compatible Desktop release and choose **Refresh** to populate the embedded CSV. The import query uses no absolute paths or accounts. Select India, then North Indian, and check for 2,990 listings. Clear filters for 9,551. The page includes country, city and cuisine slicers, four cards, cuisine and price charts and a city table. The DAX cost measure returns blank when multiple countries are in scope. See [Microsoft's project documentation](https://learn.microsoft.com/power-bi/developer/projects/projects-overview).
+## Explore the data
 
-## Findings
+### Browser
 
-| Question | Result | Interpretation |
-|---|---:|---|
-| How concentrated is the sample? | India has 8,652 listings (90.6%) | The global average largely reflects India. |
-| How many outlets have ratings? | 7,403 of 9,551 | Excluding 2,148 unrated entries gives 3.44 stars out of 5. |
-| How common is online delivery? | 2,451 listings (25.7%) | Includes unrated listings in the denominator. |
-| What stands out in India? | 2,990 North Indian listings | Each listing contributes its first cuisine only. |
-| How do two large cities compare? | Gurgaon 38.01%, New Delhi 27.21% | Delivery coverage differs by 10.80 percentage points in this sample. |
+Download the repository and open [dashboard.html](dashboard.html) with [listings.js](listings.js) in the same folder. Select India, then switch between Gurgaon and New Delhi to compare delivery rates. You can also click a bar to filter the results. **Reset** brings back all 9,551 listings.
 
-## Reproduce
+### Excel
 
-Python 3.12 with SQLite 3.37 or newer is sufficient. The cleaned extract is included.
+Open [Zomato.xlsx](Zomato.xlsx) and start on **Markets** for a country overview. On **Prices**, change cell C5 to see how ratings and cost for two vary by price tier in one country. The **Segments** sheet contains 349 combinations of country, city and tier. It stores sums and counts so that a small city doesn't carry the same weight as a large one.
+
+### Power BI
+
+Keep the [powerbi](powerbi/) folder together. Open [Zomato.pbip](powerbi/Zomato.pbip) in a [project-compatible version of Power BI Desktop](https://learn.microsoft.com/power-bi/developer/projects/projects-overview) and select **Refresh** to load the embedded CSV.
+
+Try filtering by India and North Indian cuisine. The expected count is 2,990. Clear both filters to get 9,551. The cost measure stays blank when several countries are selected because the amounts use different currencies.
+
+This is editable PBIP source without a cached model or PBIX file. I checked the report structure and model, but Power BI Desktop was unavailable to verify refresh, DAX calculations or the visuals.
+
+## Reading the numbers
+
+- **Ratings.** The 7,403 rated listings averaged 3.44 out of 5. Treating the 2,148 unrated listings as zero would have pulled the average down.
+- **Delivery.** I included all listings, even those without ratings. Of those, 2,451 offered online delivery. The data can't tell us how many orders people placed.
+- **Cuisine.** Each listing counts towards its first cuisine only. Nine missing entries appear as Unknown and are excluded from the cuisine rankings.
+- **Prices.** I excluded 18 missing costs from the averages. Price tiers are local, and the currency label for the Philippines is uncertain.
+
+## Data source
+
+I rebuilt this analysis using [Shruti Mehta's Zomato Restaurants Data, version 2](https://www.kaggle.com/datasets/shrutimehta/zomato-restaurants-data) (Kaggle, CC0) because I couldn't recover my original workbook or report. It's a historical snapshot. The earlier [16-row practice example](sample/) uses fictional data and is separate from this analysis.
+
+All 9,551 restaurant IDs were unique. I corrected three city encoding errors and standardized the spelling of the Philippines. The cleaned extract leaves out names, addresses and coordinates.
+
+## Run the SQL analysis
+
+Use Python 3.12 with SQLite 3.37 or later. The first two commands use the included extract. The last two are optional and overwrite the dashboard files, so save any manual edits first.
 
 ```sh
 python run.py
@@ -31,15 +48,16 @@ python build_web.py
 python build_powerbi.py
 ```
 
-[analysis.sql](analysis.sql) defines the typed table and five views. The runner writes market, city, cuisine, price and segment summaries to output/. The two builders replace their generated assets. Save manual Desktop changes separately before regenerating. To rebuild the extract first, download the source archive and run `python prepare.py path/to/archive.zip`. The loader checks the original CSV hash and uses the country mapping from Country-Code.xlsx.
+[analysis.sql](analysis.sql) defines the typed table and five views. The runner writes market, city, cuisine, price and segment summaries to output/. To rebuild the extract first, download the source archive and run `python prepare.py path/to/archive.zip`. The loader checks the original CSV hash and uses the country mapping from Country-Code.xlsx.
+
+### Check the workbook
 
 To cross-check the Excel data, run the SQL and compare output/segments.csv with Segments. An optional [Power Query script](Excel.pq) performs the grouping independently. Create an Excel cell named OutletsPath containing the full path to data/outlets.csv, paste the script into a blank query's Advanced Editor and load to a new sheet. The workbook is a fixed snapshot. For this same version, update only Segments B6:K354 with the sorted 349 data rows and verify Markets C21 and D21. A different dataset needs new ranges and country choices.
 
-## Cleaning and validation
+## Checks
 
-- All 9,551 IDs were distinct. Identical projected duplicates collapse and conflicting IDs fail. Three city encoding errors and the Philippines spelling were normalized. Names, addresses and coordinates were dropped.
-- Nine missing cuisines appear as Unknown. The SQL cuisine ranking and browser leaderboard exclude them. Blank and zero ratings and costs are excluded from means. There are 18 missing costs. Votes can legitimately be zero.
-- Compare cost for two within one market. The Philippines currency label conflicts with the country mapping. Treat that amount as an unverified local unit. The four price tiers describe local bands.
-- Five new Python tests passed, including SQL reconciliation, invalid ratings, duplicate handling and the embedded model data. Four separate legacy tests passed in sample/. Browser filters, reset and mobile width were exercised in Chrome.
-- Excel formulas, cached values, dropdown and a switch to Canada were checked with spreadsheet tooling. The optional Power Query script was not executed in Excel.
-- All 17 project and report JSON documents passed Microsoft schema checks. Microsoft's Tabular Object Model library loaded 9 columns and 6 measures. Power BI Desktop was unavailable. Refresh, DAX execution and visual interactions still require a Desktop check. The deliverable is editable PBIP source without a PBIX or cached model.
+Five Python tests passed for the main analysis and four passed for the practice example. The main tests cover SQL totals, invalid ratings, duplicates and the data embedded in the Power BI model.
+
+I checked the browser filters, reset button and mobile layout in Chrome. Spreadsheet checks covered formulas, saved values and switching the dropdown to Canada. The optional Power Query script still needs testing in Excel.
+
+All 17 Power BI project and report JSON files passed schema checks. Microsoft's Tabular Object Model library loaded nine columns and six measures.
