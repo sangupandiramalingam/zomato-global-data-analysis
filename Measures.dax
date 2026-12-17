@@ -1,0 +1,10 @@
+// Create each measure separately in Power BI Desktop.
+Outlets = COUNTROWS(listings)
+
+Rated outlets = COUNT(listings[rating])
+
+Mean stars = AVERAGE(listings[rating])
+
+Delivery share = DIVIDE(SUM(listings[delivery]), [Outlets])
+
+Unrated outlets = [Outlets] - [Rated outlets]
